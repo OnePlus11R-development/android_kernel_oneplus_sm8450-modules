@@ -2305,8 +2305,9 @@ QDF_STATUS hdd_rx_deliver_to_stack(struct hdd_adapter *adapter,
 		hdd_ctx->no_rx_offload_pkt_cnt++;
 
 	if (qdf_likely((hdd_ctx->enable_dp_rx_threads ||
-		        hdd_ctx->enable_rxthread) &&
-		        !adapter->runtime_disable_rx_thread)) {
+			hdd_ctx->enable_rxthread) &&
+		       (!adapter->runtime_disable_rx_thread ||
+			!in_softirq()))) {
 		local_bh_disable();
 		netif_status = netif_receive_skb(skb);
 		local_bh_enable();
@@ -2364,8 +2365,9 @@ QDF_STATUS hdd_rx_deliver_to_stack(struct hdd_adapter *adapter,
 		hdd_ctx->no_rx_offload_pkt_cnt++;
 
 	if (qdf_likely((hdd_ctx->enable_dp_rx_threads ||
-		        hdd_ctx->enable_rxthread) &&
-		        !adapter->runtime_disable_rx_thread)) {
+			hdd_ctx->enable_rxthread) &&
+		       (!adapter->runtime_disable_rx_thread ||
+			!in_softirq()))) {
 		local_bh_disable();
 		netif_status = netif_receive_skb(skb);
 		local_bh_enable();
