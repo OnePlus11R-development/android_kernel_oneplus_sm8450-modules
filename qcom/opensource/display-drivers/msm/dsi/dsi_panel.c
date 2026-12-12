@@ -526,6 +526,7 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 			|| str_equal(panel->oplus_priv.vendor_name, "TM_NT37705_DVT")
 			|| str_equal(panel->oplus_priv.vendor_name, "TM_NT37705_DVT_ID05")
 			|| str_equal(panel->oplus_priv.vendor_name, "BOE_NT37705")
+			|| str_equal(panel->oplus_priv.vendor_name, "S6E3FAC")
 			|| panel->oplus_priv.power_seq_adj) {
 		DSI_INFO("delay 10ms before reset panel");
 		usleep_range(10000, 10000 + 10);
@@ -538,6 +539,8 @@ static int dsi_panel_power_on(struct dsi_panel *panel)
 		usleep_range(10, 11);
 	} else  if (str_equal(panel->oplus_priv.vendor_name, "BOE_NT37705") || panel->oplus_priv.power_seq_adj) {
 		/* do nothing*/
+	} else  if (str_equal(panel->name, "tianma nt37705 dsc cmd mode panel") || panel->oplus_priv.power_seq_adj) {
+		usleep_range(10, 11);
 	} else {
 		rc = dsi_panel_reset(panel);
 	}
@@ -5344,7 +5347,8 @@ int dsi_panel_prepare(struct dsi_panel *panel)
 	}
 
 #ifdef OPLUS_FEATURE_DISPLAY
-	if (str_equal(panel->oplus_priv.vendor_name, "BOE_NT37705") || panel->oplus_priv.power_seq_adj) {
+	if (str_equal(panel->oplus_priv.vendor_name, "BOE_NT37705") || panel->oplus_priv.power_seq_adj
+		|| str_equal(panel->name, "tianma nt37705 dsc cmd mode panel")) {
 		dsi_panel_reset(panel);
 	}
 #endif /* OPLUS_FEATURE_DISPLAY */

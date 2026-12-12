@@ -360,6 +360,32 @@ bool oplus_ofp_ultra_low_power_aod_is_enabled(void)
 	return (bool)(OPLUS_OFP_GET_ULTRA_LOW_POWER_AOD_CONFIG(p_oplus_ofp_params->fp_type));
 }
 
+bool oplus_ofp_full_screen_aod_mode_is_enabled(void)
+{
+	struct oplus_ofp_params *p_oplus_ofp_params = oplus_ofp_get_params(oplus_ofp_display_id);
+
+	if (!p_oplus_ofp_params) {
+		OFP_ERR("Invalid params\n");
+		return false;
+	}
+
+	return (bool)((p_oplus_ofp_params->longrui_aod_config & OPLUS_OFP_FULL_SCREEN_AOD_CONFIG)
+					&& (p_oplus_ofp_params->longrui_aod_mode & OPLUS_OFP_FULL_SCREEN_AOD_MODE));
+}
+
+bool oplus_ofp_mirror_to_the_end_aod_mode_is_enabled(void)
+{
+	struct oplus_ofp_params *p_oplus_ofp_params = oplus_ofp_get_params(oplus_ofp_display_id);
+
+	if (!p_oplus_ofp_params) {
+		OFP_ERR("Invalid params\n");
+		return false;
+	}
+
+	return (bool)((p_oplus_ofp_params->longrui_aod_config & OPLUS_OFP_A_MIRROR_TO_THE_END_AOD_CONFIG)
+					&& (p_oplus_ofp_params->longrui_aod_mode & OPLUS_OFP_A_MIRROR_TO_THE_END_AOD_MODE));
+}
+
 bool oplus_ofp_get_hbm_state(void)
 {
 	struct oplus_ofp_params *p_oplus_ofp_params = oplus_ofp_get_params(oplus_ofp_display_id);
@@ -1583,7 +1609,8 @@ bool oplus_ofp_backlight_filter(void *dsi_panel, unsigned int bl_level)
 			OFP_INFO("hbm state is true, filter backlight %u setting\n", bl_level);
 			need_filter_backlight = true;
 		}
-	} else if (p_oplus_ofp_params->aod_unlocking && p_oplus_ofp_params->fp_press && bl_level) {
+	} else if (p_oplus_ofp_params->aod_unlocking && p_oplus_ofp_params->fp_press && bl_level
+			&& !oplus_ofp_full_screen_aod_mode_is_enabled()) {
 		OFP_INFO("aod unlocking is true, filter backlight %u setting\n", bl_level);
 		need_filter_backlight = true;
 	} else if (!p_oplus_ofp_params->aod_unlocking && !p_oplus_ofp_params->doze_active
@@ -1597,8 +1624,8 @@ bool oplus_ofp_backlight_filter(void *dsi_panel, unsigned int bl_level)
 		OFP_INFO("aod state is true, filter backlight %u setting\n", bl_level);
 		need_filter_backlight = true;
 	} else if (!oplus_ofp_get_aod_state() && (hbm_enable & OPLUS_OFP_PROPERTY_AOD_LAYER) && bl_level
-			&& !((p_oplus_ofp_params->longrui_aod_config & OPLUS_OFP_A_MIRROR_TO_THE_END_AOD_CONFIG)
-				&& (p_oplus_ofp_params->longrui_aod_mode & OPLUS_OFP_A_MIRROR_TO_THE_END_AOD_MODE))) {
+			&& !oplus_ofp_mirror_to_the_end_aod_mode_is_enabled()
+			&& !oplus_ofp_full_screen_aod_mode_is_enabled()) {
 		OFP_INFO("aod layer exist, filter backlight %u setting\n", bl_level);
 		need_filter_backlight = true;
 	} else if (p_oplus_ofp_params->dimlayer_hbm || hbm_enable) {
@@ -1962,7 +1989,8 @@ int oplus_ofp_power_mode_handle(void *dsi_display, int power_mode)
 			OFP_INFO("oplus_ofp_doze_active:%d\n", p_oplus_ofp_params->doze_active);
 			OPLUS_OFP_TRACE_INT("oplus_ofp_doze_active", p_oplus_ofp_params->doze_active);
 
-			if (!oplus_ofp_oled_capacitive_is_enabled() && !oplus_ofp_ultrasonic_is_enabled()) {
+			if (!oplus_ofp_oled_capacitive_is_enabled() && !oplus_ofp_ultrasonic_is_enabled()
+				&& !oplus_ofp_full_screen_aod_mode_is_enabled()) {
 				/* hbm mode -> normal mode -> aod mode */
 				if (oplus_ofp_get_hbm_state()) {
 					rc = oplus_ofp_display_cmd_set(display, DSI_CMD_HBM_OFF);
@@ -1990,29 +2018,31 @@ int oplus_ofp_power_mode_handle(void *dsi_display, int power_mode)
 			}
 #endif /* OPLUS_FEATURE_DISPLAY */
 
-			oplus_ofp_set_aod_state(true);
+			if (!oplus_ofp_full_screen_aod_mode_is_enabled()) {
+				oplus_ofp_set_aod_state(true);
 
-			/* aod on */
-			rc = dsi_panel_set_lp1(display->panel);
-			if (rc) {
-				OFP_ERR("[%s] failed to send DSI_CMD_SET_LP1 cmds, rc=%d\n", display->name, rc);
-			}
-			rc = dsi_panel_set_lp2(display->panel);
-			if (rc) {
-				OFP_ERR("[%s] failed to send DSI_CMD_SET_LP2 cmds, rc=%d\n", display->name, rc);
-			}
-
-			if (p_oplus_ofp_params->aod_light_mode) {
-				rc = oplus_ofp_display_cmd_set(display, DSI_CMD_AOD_LOW_LIGHT_MODE);
+				/* aod on */
+				rc = dsi_panel_set_lp1(display->panel);
 				if (rc) {
-					OFP_ERR("[%s] failed to send DSI_CMD_AOD_LOW_LIGHT_MODE cmds, rc=%d\n", display->name, rc);
+					OFP_ERR("[%s] failed to send DSI_CMD_SET_LP1 cmds, rc=%d\n", display->name, rc);
 				}
-			}
+				rc = dsi_panel_set_lp2(display->panel);
+				if (rc) {
+					OFP_ERR("[%s] failed to send DSI_CMD_SET_LP2 cmds, rc=%d\n", display->name, rc);
+				}
 
-			if (p_oplus_ofp_params->need_to_wait_data_before_aod_on) {
-				p_oplus_ofp_params->wait_data_before_aod_on = true;
-				OFP_INFO("oplus_ofp_wait_data_before_aod_on:%d\n", p_oplus_ofp_params->wait_data_before_aod_on);
-				OPLUS_OFP_TRACE_INT("oplus_ofp_wait_data_before_aod_on", p_oplus_ofp_params->wait_data_before_aod_on);
+				if (p_oplus_ofp_params->aod_light_mode) {
+					rc = oplus_ofp_display_cmd_set(display, DSI_CMD_AOD_LOW_LIGHT_MODE);
+					if (rc) {
+						OFP_ERR("[%s] failed to send DSI_CMD_AOD_LOW_LIGHT_MODE cmds, rc=%d\n", display->name, rc);
+					}
+				}
+
+				if (p_oplus_ofp_params->need_to_wait_data_before_aod_on) {
+					p_oplus_ofp_params->wait_data_before_aod_on = true;
+					OFP_INFO("oplus_ofp_wait_data_before_aod_on:%d\n", p_oplus_ofp_params->wait_data_before_aod_on);
+					OPLUS_OFP_TRACE_INT("oplus_ofp_wait_data_before_aod_on", p_oplus_ofp_params->wait_data_before_aod_on);
+				}
 			}
 		}
 		break;
