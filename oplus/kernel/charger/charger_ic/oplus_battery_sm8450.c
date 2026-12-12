@@ -2110,6 +2110,25 @@ static void battery_chg_update_usb_type_work(struct work_struct *work)
 #endif
 }
 
+/*
+ * qcom-hv-haptics registers for hBoost VMAX clamp events. OPLUS ADSP
+ * firmware reuses opcode 0x79 for BC_PD_SOURCECAP_DONE, so never
+ * forward anything, just provide the chain so the haptics driver links.
+ */
+static RAW_NOTIFIER_HEAD(hboost_notifier);
+
+int register_hboost_event_notifier(struct notifier_block *nb)
+{
+	return raw_notifier_chain_register(&hboost_notifier, nb);
+}
+EXPORT_SYMBOL(register_hboost_event_notifier);
+
+int unregister_hboost_event_notifier(struct notifier_block *nb)
+{
+	return raw_notifier_chain_unregister(&hboost_notifier, nb);
+}
+EXPORT_SYMBOL(unregister_hboost_event_notifier);
+
 static void handle_notification(struct battery_chg_dev *bcdev, void *data,
 				size_t len)
 {
